@@ -1,19 +1,31 @@
-### Main algorithm
+# Strategy
+## Core algorithm: BFS
 
-the main algorithm used here is BFS(breadth first search). In bfs we dont follow one path it explores all path equally layer by layer. it gives us the shortest possible path needed to reach the target. because it checks the nearby places first. for example it first checks all the places that are 1 step away then the places that are 2 step away and so on.
+`next_step` in `engine.py` runs breadth-first search. It explores the grid layer by layer (all cells 1 step away, then 2 steps away, and so on), so the first target it reaches is on a shortest path. Each queued cell remembers the first move taken from the start, so when a target is found the bot already knows which move to make now. Walls and the enemy tank are treated as obstacles.
 
-## Main strategy
+## aggressive_bot
 
-it checks if it has a clear shot at the enemy if yes and it has AMMO, it shoots immediately. If AMMO is empty, it moves toward the nearest AMMO pack. and again with the help of bfs it finds shortest possible path to AMMO pack.
+1. If the enemy is in a clear line (same row or column, no wall between) and it has ammo, shoot.
+2. If it has 0 ammo, walk to the nearest ammo pack.
+3. Otherwise walk toward a cell next to the enemy.
+4. If nothing is reachable it passes.
 
-the bot detects AMMO is 0 and immediately switches goal instead of chasing the enemy, it aims towards the AMMO pack. It takes the shortest route, with the help of bfs picks up the pack and gains 5 AMMO
-We should give picking an AMMO priority over other moves because a bot with no AMMO that keeps chasing the enemy is just a moving target. it wont be able to win the game without shooting the other tank for which it needs AMMO.
+It never goes for health packs, so it has no way to recover HP, and it fires even when the enemy could simply step out of the line.
 
-the bot checks if the enemy shares the same row or column and verifies no WALL sits between them. if it finds the path is clear and AMMO is available, it fires instantly.
-It shoots the moment a clear shot exists, dealing 25 damage before the enemy can react.
+## my_bot
 
-the bot never goes after health packs. It only chases AMMO or the enemy. So if my bot is at 25 hp and a health pack is right next to it but the enemy is in same row or column with no obstacles the bot will shoot first instead of healing first.
+1. If the enemy is in a clear line:
+   - if the enemy has ammo, dodge to an adjacent open cell that is not in the enemy's clear line;
+   - if the enemy has no ammo, or no safe dodge exists, shoot (when it has ammo).
+2. If HP is 25 or below, walk to the nearest health pack.
+3. If ammo is 0, walk to the nearest ammo pack.
+4. Otherwise chase the enemy with BFS.
 
-the bot has no logic to recognize when healing is more important than attacking, which is a tieback of this code.
+Because both actions are submitted before anything resolves, and moves resolve before bullets, a dodge made on the same turn as the enemy's shot makes that shot miss.
 
-also earlier the main working logic of both the bots was same so the match was always ending in a tie.i tried changing a few things like adding walls in the line where they were meeting and shooting each other but even after that the match was ending in a tie so i realized the real issue was grid itself because it is desgined to be symmetric both bots end up in same line . Also since both bots are same if one is able to shoot other then other also realizes that theres no obstacle between them and he can also shoot. so both of them end up shooting simultaneously leaving the match in a tie always. so i changed the bots and one of them if it sees the enemy in line of sight then it first tries to dodge and survive rather than attacking. while the aggressive bot is a little immature. even if it sees the enemy in line of sight knowing that it will get shoot it still shoots.
+## Known weaknesses
+
+- `my_bot` dodges whenever the enemy is armed, so against a bot that always has ammo it rarely gets to shoot. In the default map, `run_game(my_bot, aggressive_bot)` ends as a draw at turn 150 with both tanks at full HP.
+- It only heals at 25 HP or below, and only when it has no shot or dodge to make first.
+- Neither bot predicts where the enemy will move next.
+- Neither bot plans around which tiles the enemy can shoot across more than one turn.
