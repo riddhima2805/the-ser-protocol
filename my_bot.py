@@ -1,50 +1,55 @@
-from engine import (opponent, inlineofsight, nextstep,
-                    search_cell, availabel_nearby, blocked,
-                    DIRECTIONS, health, AMMO)
+from engine import (
+    AMMO,
+    DIRECTIONS,
+    HEALTH,
+    PASS,
+    blocked,
+    find_cells,
+    line_of_sight,
+    next_step,
+    open_neighbors,
+    opponent,
+    step_position,
+)
+
+
+def safe_dodge(board, tanks, tank_id):
+    me = tanks[tank_id]
+    enemy = tanks[opponent(tank_id)]
+    for direction in DIRECTIONS:
+        dest = step_position(me["pos"], direction)
+        if blocked(board, tanks, dest):
+            continue
+        if line_of_sight(board, enemy["pos"], dest) is None:
+            return direction
+    return None
 
 
 def my_bot(board, tanks, tank_id):
-    tank = tanks[tank_id]
-    enemy_id = opponent(tank_id)
-    enemy = tanks[enemy_id]
+    me = tanks[tank_id]
+    enemy = tanks[opponent(tank_id)]
 
-    my_row, my_col = tank["pos"]
-    his_row, his_col = enemy["pos"]
+    shot = line_of_sight(board, me["pos"], enemy["pos"])
+    if shot:
+        if enemy["ammo"] > 0:
+            dodge = safe_dodge(board, tanks, tank_id)
+            if dodge:
+                return ("MOVE", dodge)
+        if me["ammo"] > 0:
+            return ("SHOOT", shot)
 
-    shot_vector = inlineofsight(board, tank["pos"], enemy["pos"])
-    if shot_vector and tank["ammo"] > 0:
-        return ("SHOOT", shot_vector)
-
-
-    if tank["hp"] < 25:
-        health_step = nextstep(
-            board, tanks, tank_id, search_cell(board, health)
-        )
+    if me["hp"] <= 25:
+        health_step = next_step(board, tanks, tank_id, find_cells(board, HEALTH))
         if health_step:
             return ("MOVE", health_step)
 
-    if tank["ammo"] == 0:
-        ammo_step = nextstep(
-            board, tanks, tank_id, search_cell(board, AMMO)
-        )
+    if me["ammo"] == 0:
+        ammo_step = next_step(board, tanks, tank_id, find_cells(board, AMMO))
         if ammo_step:
             return ("MOVE", ammo_step)
 
-    if my_row == his_row:
-        new_pos = (my_row + 1, my_col)
-        if not blocked(board, tanks, new_pos):
-            return ("MOVE", "DOWN")
-
-    if my_col == his_col:
-        new_pos = (my_row, my_col + 1)
-        if not blocked(board, tanks, new_pos):
-            return ("MOVE", "RIGHT")
-
-    
-    chase_step = nextstep(
-        board, tanks, tank_id, availabel_nearby(board, enemy["pos"])
-    )
+    chase_step = next_step(board, tanks, tank_id, open_neighbors(board, enemy["pos"]))
     if chase_step:
         return ("MOVE", chase_step)
 
-    return ("PASS",)
+    return PASS
